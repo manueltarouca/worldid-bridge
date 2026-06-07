@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useIDKitRequest,
   orbLegacy,
@@ -70,8 +70,9 @@ export function App() {
     bind.kind === "verifying" ||
     bind.kind === "submitting";
 
-  // POST the full IDKit v4 result verbatim to the bridge.
-  async function submitProof(result: IDKitResult): Promise<void> {
+  // POST the full IDKit v4 result verbatim to the bridge. Stable identity
+  // (deps: did) so the Verifier's submit effect doesn't re-fire on every render.
+  const submitProof = useCallback(async (result: IDKitResult): Promise<void> => {
     setBind({ kind: "submitting" });
     try {
       const res = await fetch(`${bridgeBaseUrl}/bind-did`, {
@@ -107,7 +108,12 @@ export function App() {
     } catch (e) {
       setBind({ kind: "error", message: (e as Error).message });
     }
-  }
+  }, [did]);
+
+  // Stable error handler for the Verifier (so its effect deps don't churn).
+  const handleVerifyError = useCallback((message: string) => {
+    setBind({ kind: "error", message });
+  }, []);
 
   // Fetch a fresh rp_context, then mount the verifier (which opens the widget).
   async function startVerify(): Promise<void> {
@@ -197,12 +203,12 @@ export function App() {
 
       {/* The Verifier owns the useIDKitRequest hook; mounted only once we have a
           signed rp_context. It auto-opens and renders the QR / connect URL. */}
-      {rpContext && (bind.kind === "verifying" || bind.kind === "submitting") && (
+      {rpContext && bind.kind === "verifying" && (
         <Verifier
           did={did}
           rpContext={rpContext}
-          onResult={(r) => void submitProof(r)}
-          onError={(msg) => setBind({ kind: "error", message: msg })}
+          onResult={submitProof}
+          onError={handleVerifyError}
         />
       )}
 
@@ -325,23 +331,33 @@ function Verifier(props: {
     preset: orbLegacy({ signal: did }),
   });
 
-  // Auto-open the request as soon as the hook mounts.
+  // Auto-open the request once (guard against repeated open() on re-render).
   const open = idkit.open;
+  const openedRef = useRef(false);
   useEffect(() => {
+    if (openedRef.current) return;
+    openedRef.current = true;
     open();
   }, [open]);
 
-  // Forward the full v4 result to the bridge once the proof confirms.
+  // Forward the result to the bridge EXACTLY ONCE. The hook keeps re-resolving
+  // `result` across renders, so without this guard the effect re-fires and
+  // floods /bind-did with duplicate calls — the UI then flickers between the
+  // 409 "already bound" and transient errors. A ref makes it fire once per
+  // mount; starting a new verification mounts a fresh Verifier (rp_context is
+  // reset to null first), which resets the ref.
+  const handledRef = useRef(false);
   const result = idkit.result;
   useEffect(() => {
-    if (idkit.isSuccess && result) onResult(result);
-  }, [idkit.isSuccess, result, onResult]);
-
-  // Surface World App errors.
-  const errorCode = idkit.errorCode;
-  useEffect(() => {
-    if (idkit.isError && errorCode) onError(`World ID error: ${errorCode}`);
-  }, [idkit.isError, errorCode, onError]);
+    if (handledRef.current) return;
+    if (idkit.isSuccess && result) {
+      handledRef.current = true;
+      onResult(result);
+    } else if (idkit.isError) {
+      handledRef.current = true;
+      onError(`World ID error: ${idkit.errorCode ?? "unknown"}`);
+    }
+  }, [idkit.isSuccess, idkit.isError, idkit.errorCode, result, onResult, onError]);
 
   if (!idkit.connectorURI) return null;
 
