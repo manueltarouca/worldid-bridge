@@ -1,0 +1,31 @@
+{
+  "name": "@worldid-bridge/monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "contract",
+    "bridge",
+    "web"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "compile": "npm run compact -w @worldid-bridge/contract",
+    "deploy": "npm run deploy -w @worldid-bridge/bridge",
+    "start": "npm run start -w @worldid-bridge/bridge"
+  },
+  "comment:overrides": "Force a SINGLE physical copy of each stateful/WASM-backed @midnight-ntwrk package across the whole hoisted tree. Two copies of these singletons (the bug fixed by this monorepo) caused double setNetworkId requirements and `_assertClass: expected instance of X` WASM errors. The umbrella midnight-js and all standalone midnight-js-* are pinned to 4.0.4 together; ledger-v8 8.0.3, onchain-runtime-v3 3.0.0, compact-runtime 0.16.0 match what bridge + contract consume.",
+  "overrides": {
+    "@midnight-ntwrk/ledger-v8": "8.0.3",
+    "@midnight-ntwrk/onchain-runtime-v3": "3.0.0",
+    "@midnight-ntwrk/compact-runtime": "0.16.0",
+    "@midnight-ntwrk/midnight-js-network-id": "4.0.4",
+    "@midnight-ntwrk/midnight-js": "4.0.4"
+  },
+  "devDependencies": {
+    "ts-node": "10.9.2",
+    "typescript": "6.0.2",
+    "vitest": "4.1.0"
+  }
+}

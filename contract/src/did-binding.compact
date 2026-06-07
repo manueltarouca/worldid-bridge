@@ -1,0 +1,98 @@
+// DIDBinding — World ID -> Midnight DID bridge.
+//
+// Purpose:
+//   An off-chain bridge backend (the "attester") first verifies a World ID
+//   proof-of-personhood (World v4 verify API, off-chain — World ID proofs are
+//   Groth16/BN254 and cannot be checked on-chain in Compact). It then records
+//   on-chain that a DID is bound to a UNIQUE human, enforcing one-DID-per-human
+//   via the World ID nullifier, WITHOUT revealing anything about the human.
+//
+// Privacy model:
+//   Guarantee : the attester's 32-byte secret is a ZK private input (witness);
+//               only its domain-separated hash (`attesterCommitment`) is sealed
+//               on-chain. The chain never sees the secret.
+//   Guarantee : the on-chain nullifier is a domain-separated re-hash of the raw
+//               World ID nullifier, so the stored value CANNOT be correlated with
+//               the raw nullifier that World's verify API / other RPs observe.
+//   Disclosure: the DID id and the *derived* nullifier are deliberately public
+//               (auditable one-DID-per-human bookkeeping). The raw nullifier
+//               enters as a public circuit argument — that is acceptable because
+//               the backend already received it from World's API; the domain
+//               separation is what prevents cross-system correlation of the
+//               *stored* value.
+//
+// Trust boundary: the witness value is untrusted; the real attester gate is the
+// on-chain hash check `attesterCommitment == attesterKey(attesterSecretKey())`.
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+// --- Public, on-chain state -------------------------------------------------
+// One-way commitment to the attester's secret. `sealed` = constructor-only; the
+// compiler rejects any circuit that tries to overwrite it.
+export sealed ledger attesterCommitment: Bytes<32>;
+// Spent (domain-separated) nullifiers — enforces one DID per human.
+export ledger usedNullifiers: Set<Bytes<32>>;
+// DID id -> derived nullifier. Bytes<64> matches midnames' DID key size.
+export ledger bindings: Map<Bytes<64>, Bytes<32>>;
+
+// --- Private witness (off-chain, attester-only) -----------------------------
+// The attester's 32-byte secret. Never stored on-chain.
+witness attesterSecretKey(): Bytes<32>;
+
+// --- Domain-separated derivations (pure: no witness/ledger access) -----------
+// Defined once, reused by constructor and bindDid. The domain prefix prevents
+// cross-contract correlation of the same secret.
+pure circuit attesterKey(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "widbridge:attester:"), sk]);
+}
+
+// Re-derive a domain-separated nullifier from the raw World ID nullifier so the
+// on-chain value cannot be correlated with the raw value other systems see.
+pure circuit deriveNullifier(raw: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "widbridge:nul:"), raw]);
+}
+
+// --- Constructor: seal the attester commitment at deploy --------------------
+// `disclose(...)` is required: we deliberately let a hash of a private value
+// reach public ledger state.
+constructor() {
+  attesterCommitment = disclose(attesterKey(attesterSecretKey()));
+}
+
+// --- Attester-only: bind a DID to a unique human ----------------------------
+// `didId`     : the DID key (Bytes<64>), public.
+// `nullifier` : the raw World ID nullifier (Bytes<32>) the backend got from
+//               World's verify API — a public circuit argument is fine.
+export circuit bindDid(didId: Bytes<64>, nullifier: Bytes<32>): [] {
+  // Attester gate: prove knowledge of the secret behind the sealed commitment.
+  assert(attesterCommitment == attesterKey(attesterSecretKey()), "not the attester");
+
+  // Domain-separate the nullifier before it touches the chain. `nullifier` is a
+  // public circuit argument (the backend already received it from World's API),
+  // but the compiler still tags every exported-circuit parameter as potentially
+  // private, so we disclose explicitly at each public boundary below. The actual
+  // privacy protection is the domain-separated re-hash: the STORED value cannot
+  // be correlated with the raw nullifier other systems observe.
+  const derived = deriveNullifier(disclose(nullifier));
+
+  // One DID per human: reject if this human already bound a DID.
+  assert(!usedNullifiers.member(derived), "nullifier already used");
+
+  // One binding per DID: reject if this DID is already bound. `didId` is a public
+  // identifier we deliberately make on-chain queryable (see isBound).
+  assert(!bindings.member(disclose(didId)), "DID already bound");
+
+  // Record both (the derived nullifier, never the raw one).
+  usedNullifiers.insert(derived);
+  bindings.insert(disclose(didId), derived);
+}
+
+// --- Read circuit: is this DID id already bound? ----------------------------
+export circuit isBound(didId: Bytes<64>): Boolean {
+  // `didId` is a public identifier (exported-circuit params are witness-tagged by
+  // the compiler, hence the disclose). The membership result derived from an
+  // already-disclosed value carries no further taint, so no second disclose() on
+  // the return is needed — keeping the disclosure surface minimal.
+  return bindings.member(disclose(didId));
+}

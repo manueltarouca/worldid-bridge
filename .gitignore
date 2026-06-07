@@ -1,0 +1,21 @@
+# secrets — World ID signer key lives in .env (shown once at generation; rotate if leaked)
+.env
+.env.*
+!.env.example
+
+node_modules/
+web/node_modules
+dist/
+web/dist
+coverage/
+*.log
+logs/
+
+# Midnight build artifacts
+managed/
+.compact/
+leveldb/
+midnight-level-db/
+
+# Agent / tooling scratch workspaces
+.midnight-expert/

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="8" failures="0" errors="0" time="0.068875458">
+    <testsuite name="src/test/did-binding.test.ts" timestamp="2026-06-07T20:56:13.102Z" hostname="newton" tests="8" failures="0" errors="0" skipped="0" time="0.068875458">
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; seals a non-zero 32-byte attester commitment at deploy" time="0.015206041">
+        </testcase>
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; derives the attester commitment deterministically from the secret" time="0.010861583">
+        </testcase>
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; binds a DID and reports isBound true afterward" time="0.008289083">
+        </testcase>
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; stores a derived nullifier that differs from the raw World ID nullifier (domain separation)" time="0.00781425">
+        </testcase>
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; REJECTS a second DID that reuses the same human&apos;s nullifier (one DID per human)" time="0.007457959">
+        </testcase>
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; REJECTS binding the same DID twice" time="0.006332208">
+        </testcase>
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; allows two different humans to bind two different DIDs" time="0.008847125">
+        </testcase>
+        <testcase classname="src/test/did-binding.test.ts" name="DIDBinding smart contract &gt; REJECTS bindDid when a wrong attester secret is supplied" time="0.003516541">
+        </testcase>
+    </testsuite>
+</testsuites>

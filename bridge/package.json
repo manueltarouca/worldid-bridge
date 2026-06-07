@@ -1,0 +1,49 @@
+{
+  "name": "@worldid-bridge/bridge",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "start": "TS_NODE_TRANSPILE_ONLY=1 node --no-warnings --loader ts-node/esm --env-file=../.env src/server.ts",
+    "smoke": "TS_NODE_TRANSPILE_ONLY=1 node --no-warnings --loader ts-node/esm --env-file=../.env scripts/smoke.ts",
+    "deploy": "TS_NODE_TRANSPILE_ONLY=1 node --no-warnings --loader ts-node/esm --env-file=../.env scripts/deploy.ts",
+    "rp-context-probe": "TS_NODE_TRANSPILE_ONLY=1 node --no-warnings --loader ts-node/esm --env-file=../.env scripts/rp-context-probe.ts"
+  },
+  "comment:dependencies": "The live (RealMidnightClient / real-bootstrap.ts / deploy.ts) path needs the @midnight-ntwrk SDK + wallet-sdk stack. Tests and `npm run typecheck` use FakeMidnightClient and only need vitest/typescript. Versions are pinned to match the example-counter reference install we vendored the wallet bootstrap from. Version coherence is the #1 footgun: the umbrella @midnight-ntwrk/midnight-js and every standalone midnight-js-* MUST stay at 4.0.4 (the root overrides enforce this); compact-runtime 0.16.0 and ledger-v8 8.0.3 match the contract package. A single hoisted node_modules gives ONE physical copy of each stateful/WASM package (network-id, ledger-v8, onchain-runtime-v3), so a single setNetworkId('preview') call suffices.",
+  "dependencies": {
+    "@midnight-ntwrk/compact-js": "2.5.0",
+    "@midnight-ntwrk/compact-runtime": "0.16.0",
+    "@midnight-ntwrk/ledger-v8": "8.0.3",
+    "@midnight-ntwrk/midnight-js": "4.0.4",
+    "@midnight-ntwrk/midnight-js-http-client-proof-provider": "4.0.4",
+    "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "4.0.4",
+    "@midnight-ntwrk/midnight-js-level-private-state-provider": "4.0.4",
+    "@midnight-ntwrk/midnight-js-network-id": "4.0.4",
+    "@midnight-ntwrk/midnight-js-node-zk-config-provider": "4.0.4",
+    "@midnight-ntwrk/wallet-sdk-address-format": "3.1.0",
+    "@midnight-ntwrk/wallet-sdk-dust-wallet": "3.0.0",
+    "@midnight-ntwrk/wallet-sdk-facade": "3.0.0",
+    "@midnight-ntwrk/wallet-sdk-hd": "3.0.0",
+    "@midnight-ntwrk/wallet-sdk-shielded": "2.1.0",
+    "@midnight-ntwrk/wallet-sdk-unshielded-wallet": "2.1.0",
+    "@worldcoin/idkit-core": "4.1.8",
+    "@worldid-bridge/contract": "*",
+    "pino": "10.3.1",
+    "rxjs": "7.8.2",
+    "ws": "8.20.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "@types/ws": "^8.18.1",
+    "typescript": "6.0.2",
+    "vitest": "4.1.0"
+  }
+}
